@@ -1,0 +1,19 @@
+# Obsidian - ignore workspace-specific settings (keep core config)
+.obsidian/workspace.json
+.obsidian/workspace-mobile.json
+.obsidian/plugins/obsidian-git/data.json
+.trash/
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editor
+.vscode/
+
+# Node (if any dashboards use it)
+node_modules/
+
+# Build artifacts
+*.log

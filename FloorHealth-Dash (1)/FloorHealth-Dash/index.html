@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏭</text></svg>">
+  <title>FloorHealth Dashboard</title>
+  <style>
+    :root {
+      --bg: #0f1117; --surface: #1a1d27; --surface2: #232733; --border: #2e3345;
+      --text: #e1e4ed; --text-dim: #8b90a0; --accent: #4e9af5; --accent-dim: #2a5a9e;
+      --green: #34d399; --yellow: #fbbf24; --red: #f87171; --orange: #fb923c; --radius: 8px;
+    }
+    * { margin:0; padding:0; box-sizing:border-box; }
+    body { font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; background:var(--bg); color:var(--text); min-height:100vh; }
+
+    /* ── Topbar ── */
+    .topbar { display:flex; align-items:center; justify-content:space-between; padding:10px 24px; background:var(--surface); border-bottom:1px solid var(--border); position:sticky; top:0; z-index:100; }
+    .topbar-left { display:flex; align-items:center; gap:16px; }
+    .topbar-title { font-size:18px; font-weight:700; }
+    .topbar-title span { color:var(--accent); }
+    .bridge-status { font-size:11px; padding:3px 10px; border-radius:12px; font-weight:600; }
+    .bridge-status.connected { background:rgba(52,211,153,0.15); color:var(--green); }
+    .bridge-status.disconnected { background:rgba(248,113,113,0.15); color:var(--red); }
+    .topbar-right { display:flex; align-items:center; gap:12px; }
+
+    /* ── Main Nav Tabs ── */
+    .main-tabs { display:flex; background:var(--surface); border-bottom:1px solid var(--border); padding:0 24px; }
+    .main-tab { padding:10px 24px; background:none; border:none; border-bottom:3px solid transparent; color:var(--text-dim); font-size:13px; font-weight:700; cursor:pointer; font-family:inherit; transition:all 0.15s; }
+    .main-tab.active { color:var(--accent); border-bottom-color:var(--accent); }
+    .main-tab:hover { color:var(--text); }
+    .tab-page { display:none; }
+    .tab-page.active { display:block; }
+
+    /* ── Config Bar ── */
+    .config-bar { display:flex; align-items:center; gap:12px; padding:10px 24px; background:var(--surface2); border-bottom:1px solid var(--border); flex-wrap:wrap; }
+    .config-group { display:flex; align-items:center; gap:6px; }
+    .config-group label { font-size:11px; text-transform:uppercase; letter-spacing:0.5px; color:var(--text-dim); font-weight:600; }
+    .config-group input,.config-group select { background:var(--bg); border:1px solid var(--border); color:var(--text); padding:6px 10px; border-radius:var(--radius); font-size:13px; font-family:inherit; }
+    .config-group input:focus,.config-group select:focus { outline:none; border-color:var(--accent); }
+    .config-group input[type="text"] { width:70px; text-transform:uppercase; }
+    .config-group input[type="datetime-local"] { width:195px; }
+    .config-group input[type="date"] { width:140px; }
+    .config-group input[type="time"] { width:110px; }
+
+    /* ── Buttons ── */
+    .btn { padding:7px 16px; border:none; border-radius:var(--radius); font-size:13px; font-weight:600; cursor:pointer; transition:all 0.15s; font-family:inherit; }
+    .btn-primary { background:var(--accent); color:#fff; }
+    .btn-primary:hover { background:#5aa3f7; }
+    .btn-primary:disabled { opacity:0.5; cursor:not-allowed; }
+    .btn-secondary { background:var(--surface); color:var(--text-dim); border:1px solid var(--border); }
+    .btn-secondary:hover { color:var(--text); border-color:var(--text-dim); }
+    .btn-success { background:var(--green); color:#000; }
+    .btn-success:hover { background:#4ee3a9; }
+    .btn-danger { background:var(--red); color:#fff; }
+    .btn-sm { padding:4px 10px; font-size:12px; }
+
+    /* ── Site Banner ── */
+    .site-banner { display:none; padding:8px 24px; background:var(--surface); border-bottom:1px solid var(--border); gap:24px; align-items:center; font-size:13px; }
+    .site-banner.visible { display:flex; }
+    .site-badge { padding:3px 10px; border-radius:12px; font-weight:700; font-size:11px; text-transform:uppercase; }
+    .site-badge.toterars { background:rgba(78,154,245,0.15); color:var(--accent); }
+    .site-badge.fabric { background:rgba(251,146,60,0.15); color:var(--orange); }
+    .site-badge.mixed { background:rgba(139,92,246,0.15); color:#a78bfa; }
+    .floor-chips { display:flex; gap:6px; flex-wrap:wrap; }
+    .floor-chip { padding:2px 8px; border-radius:4px; font-size:11px; font-weight:600; background:var(--surface2); border:1px solid var(--border); }
+
+    /* ── Main Content ── */
+    .main { padding:20px 24px; }
+    .dash-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(340px,1fr)); gap:16px; margin-bottom:20px; }
+    .card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); overflow:hidden; }
+    .card-header { display:flex; align-items:center; justify-content:space-between; padding:12px 16px; border-bottom:1px solid var(--border); font-size:13px; font-weight:700; }
+    .card-header .refresh-btn { background:none; border:none; color:var(--text-dim); cursor:pointer; font-size:14px; padding:2px 6px; border-radius:4px; }
+    .card-header .refresh-btn:hover { color:var(--accent); background:var(--surface2); }
+    .card-body { padding:12px 16px; }
+    .card-body.no-pad { padding:0; }
+    .summary-row { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px; margin-bottom:20px; }
+    .summary-card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:16px; text-align:center; }
+    .summary-card .value { font-size:28px; font-weight:800; line-height:1.2; }
+    .summary-card .label { font-size:11px; color:var(--text-dim); text-transform:uppercase; letter-spacing:0.5px; margin-top:4px; }
+    .value.good { color:var(--green); } .value.warn { color:var(--yellow); } .value.bad { color:var(--red); }
+    .data-table { width:100%; border-collapse:collapse; font-size:12px; }
+    .data-table th { text-align:left; padding:8px 12px; background:var(--surface2); color:var(--text-dim); font-weight:600; text-transform:uppercase; font-size:10px; letter-spacing:0.5px; position:sticky; top:0; }
+    .data-table td { padding:6px 12px; border-bottom:1px solid var(--border); }
+    .data-table tr:hover td { background:rgba(78,154,245,0.04); }
+    .zone-table { width:100%; border-collapse:collapse; font-size:13px; }
+    .zone-table th { text-align:center; padding:8px 10px; background:var(--surface2); color:var(--text-dim); font-weight:600; font-size:10px; text-transform:uppercase; letter-spacing:0.5px; }
+    .zone-table th:first-child { text-align:left; }
+    .zone-table td { text-align:center; padding:8px 10px; border-bottom:1px solid var(--border); font-variant-numeric:tabular-nums; }
+    .zone-table td:first-child { text-align:left; font-weight:600; color:var(--accent); }
+    .loading-state,.empty-state { display:flex; align-items:center; justify-content:center; padding:32px; color:var(--text-dim); font-size:13px; }
+    .spinner { width:18px; height:18px; border:2px solid var(--border); border-top-color:var(--accent); border-radius:50%; animation:spin 0.8s linear infinite; margin-right:8px; }
+    @keyframes spin { to { transform:rotate(360deg); } }
+    .card-scroll { max-height:400px; overflow-y:auto; }
+    .tab-bar { display:flex; gap:0; border-bottom:1px solid var(--border); }
+    .tab-btn { padding:8px 16px; background:none; border:none; border-bottom:2px solid transparent; color:var(--text-dim); font-size:12px; font-weight:600; cursor:pointer; font-family:inherit; }
+    .tab-btn.active { color:var(--accent); border-bottom-color:var(--accent); }
+    .tab-btn:hover { color:var(--text); }
+    .welcome { display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:50vh; text-align:center; }
+    .welcome h2 { font-size:24px; margin-bottom:8px; }
+    .welcome p { color:var(--text-dim); font-size:14px; max-width:500px; margin-bottom:24px; }
+    .section-header { font-size:14px; font-weight:700; margin:20px 0 12px 0; padding-bottom:8px; border-bottom:1px solid var(--border); display:flex; align-items:center; gap:8px; }
+    .section-header .count-badge { font-size:11px; background:var(--surface2); padding:2px 8px; border-radius:10px; color:var(--text-dim); font-weight:600; }
+    .toast-container { position:fixed; bottom:20px; right:20px; z-index:1000; display:flex; flex-direction:column; gap:8px; }
+    .toast { padding:10px 16px; border-radius:var(--radius); font-size:13px; animation:slideIn 0.3s ease; max-width:360px; }
+    .toast.error { background:rgba(248,113,113,0.15); color:var(--red); border:1px solid rgba(248,113,113,0.3); }
+    .toast.success { background:rgba(52,211,153,0.15); color:var(--green); border:1px solid rgba(52,211,153,0.3); }
+    .toast.info { background:rgba(78,154,245,0.15); color:var(--accent); border:1px solid rgba(78,154,245,0.3); }
+    @keyframes slideIn { from { transform:translateX(100%); opacity:0; } to { transform:translateX(0); opacity:1; } }
+
+    /* ── Periodic Config Panel ── */
+    .periodic-config { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:20px; }
+    .periodic-config .card-body { display:flex; flex-direction:column; gap:10px; }
+    .time-grid { display:grid; grid-template-columns:auto 1fr 1fr; gap:8px 12px; align-items:center; font-size:13px; }
+    .time-grid .tg-label { color:var(--text-dim); font-size:11px; font-weight:600; text-transform:uppercase; }
+    .time-grid input[type="time"] { background:var(--bg); border:1px solid var(--border); color:var(--text); padding:5px 8px; border-radius:var(--radius); font-size:13px; font-family:inherit; }
+    .time-grid input[type="time"]:focus { outline:none; border-color:var(--accent); }
+    .period-selector { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+    .period-selector .period-opt { padding:6px 16px; border-radius:var(--radius); font-size:12px; font-weight:700; cursor:pointer; border:2px solid var(--border); background:var(--surface); color:var(--text-dim); font-family:inherit; transition:all 0.15s; }
+    .period-selector .period-opt.active { border-color:var(--accent); color:var(--accent); background:rgba(78,154,245,0.1); }
+    .period-selector .period-opt.saved { border-color:var(--green); color:var(--green); }
+    .period-selector .period-opt.loading { border-color:var(--yellow); color:var(--yellow); animation:pulse 1s ease infinite; }
+    @keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:0.5; } }
+    .period-selector .period-opt:hover { border-color:var(--text-dim); }
+    .periodic-actions { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-top:8px; }
+
+    /* ── Snapshot Comparison Table ── */
+    .snapshot-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:16px; }
+    .snapshot-card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); }
+    .snapshot-card .card-header { font-size:14px; }
+    .snapshot-card .card-body { max-height:500px; overflow-y:auto; }
+
+    /* ── Wash Tab ── */
+    .wash-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:16px; }
+
+    /* ── Periodic Report Table ── */
+    .per-report { display:grid; grid-template-columns:repeat(4, 1fr); gap:4px; }
+    .per-section { background:var(--surface); border:1px solid var(--border); border-radius:4px; overflow:hidden; }
+    .per-section-header { padding:3px 6px; font-size:9px; font-weight:700; text-transform:uppercase; letter-spacing:0.3px; text-align:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .per-section-header.gold { background:linear-gradient(135deg,#b8860b,#daa520); color:#000; }
+    .per-section-header.blue { background:linear-gradient(135deg,#1a5276,#2980b9); color:#fff; }
+    .per-section-header.green { background:linear-gradient(135deg,#1e6e3e,#27ae60); color:#fff; }
+    .per-section-header.orange { background:linear-gradient(135deg,#a04000,#e67e22); color:#fff; }
+    .per-tbl { width:100%; border-collapse:collapse; font-size:10px; }
+    .per-tbl th { padding:2px 4px; background:var(--surface2); color:var(--text-dim); font-size:8px; font-weight:700; text-transform:uppercase; text-align:center; }
+    .per-tbl th:first-child { text-align:left; width:36px; }
+    .per-tbl td { padding:1px 4px; border-bottom:1px solid var(--border); text-align:center; font-variant-numeric:tabular-nums; font-size:10px; line-height:1.4; }
+    .per-tbl td:first-child { text-align:left; font-weight:700; color:var(--accent); font-size:9px; }
+    .per-tbl tr.total-row td { font-weight:700; border-top:1px solid var(--text-dim); background:var(--surface2); }
+    .per-tbl td.has-val { color:var(--text); }
+    .per-tbl td.zero { color:var(--text-dim); }
+    .per-tbl td.loading-cell { color:var(--yellow); font-size:9px; animation:pulse 1s ease infinite; }
+  </style>
+</head>
+<body>
+
+  <!-- ═══ Topbar ═══ -->
+  <div class="topbar">
+    <div class="topbar-left">
+      <div class="topbar-title">&#127981; <span>FloorHealth</span> Dashboard</div>
+      <div id="bridgeStatus" class="bridge-status disconnected">Bridge: Disconnected</div>
+    </div>
+    <div class="topbar-right">
+      <div class="config-group"><label>Site</label><input type="text" id="cfgSite" placeholder="SHV1" maxlength="4"></div>
+      <div class="config-group"><label>TZ</label>
+        <select id="cfgTimezone" style="background:var(--bg);border:1px solid var(--border);color:var(--text);padding:6px 8px;border-radius:var(--radius);font-size:12px;">
+          <option value="America/New_York">Eastern (ET)</option>
+          <option value="America/Chicago" selected>Central (CT)</option>
+          <option value="America/Denver">Mountain (MT)</option>
+          <option value="America/Phoenix">Arizona (MST)</option>
+          <option value="America/Los_Angeles">Pacific (PT)</option>
+          <option value="America/Anchorage">Alaska (AKT)</option>
+          <option value="Pacific/Honolulu">Hawaii (HST)</option>
+        </select>
+      </div>
+      <button class="btn btn-primary btn-sm" id="btnDetect">&#128269; Detect</button>
+    </div>
+  </div>
+
+  <!-- ═══ Site Banner ═══ -->
+  <div class="site-banner" id="siteBanner">
+    <span><strong id="bannerSite">---</strong></span>
+    <span id="bannerType" class="site-badge">---</span>
+    <div class="floor-chips" id="bannerFloors"></div>
+    <span style="margin-left:auto;color:var(--text-dim);font-size:11px;" id="bannerStationCount"></span>
+  </div>
+
+  <!-- ═══ Main Nav Tabs ═══ -->
+  <div class="main-tabs">
+    <button class="main-tab active" data-tab="dashboard">Dashboard</button>
+    <button class="main-tab" data-tab="periodic">Periodic</button>
+    <button class="main-tab" data-tab="wash">Wash</button>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════ -->
+  <!-- TAB 1: DASHBOARD                                       -->
+  <!-- ═══════════════════════════════════════════════════════ -->
+  <div class="tab-page active" id="page-dashboard">
+    <div class="config-bar">
+      <div class="config-group"><label>Start</label><input type="datetime-local" id="cfgStart"></div>
+      <div class="config-group"><label>End</label><input type="datetime-local" id="cfgEnd"></div>
+      <button class="btn btn-primary" id="btnRefreshAll" disabled>&#8635; Refresh All</button>
+      <button class="btn btn-secondary" id="btnClear">Clear</button>
+    </div>
+    <div class="main">
+      <div class="welcome" id="welcomeScreen">
+        <h2>FloorHealth Dashboard</h2>
+        <p>Enter a site code and click <strong>Detect</strong> to auto-discover the floor layout. The dashboard adapts to ToterARS (T0x) and Fabric/Nike (A0x) sites.</p>
+      </div>
+      <div id="dashboard" style="display:none;">
+        <div class="summary-row" id="summaryRow"></div>
+        <div class="section-header">Floor Health Overview</div>
+        <div class="dash-grid">
+          <div class="card"><div class="card-header">Disabled Drives <button class="refresh-btn" data-refresh="drives">&#8635;</button></div><div class="card-body no-pad" id="cardDrives"><div class="empty-state">No data</div></div></div>
+          <div class="card"><div class="card-header">Obstructions <button class="refresh-btn" data-refresh="obstructions">&#8635;</button></div><div class="card-body no-pad" id="cardObstructions"><div class="empty-state">No data</div></div></div>
+        </div>
+        <div class="section-header">Pod Health</div>
+        <div class="dash-grid">
+          <div class="card"><div class="card-header">Pod Status (Live) <button class="refresh-btn" data-refresh="pods">&#8635;</button></div><div class="card-body no-pad" id="cardPodStatus"><div class="empty-state">No data</div></div></div>
+          <div class="card"><div class="card-header">Pod Restrictions <button class="refresh-btn" data-refresh="restrictions">&#8635;</button></div><div class="card-body no-pad card-scroll" id="cardRestrictions"><div class="empty-state">No data</div></div></div>
+        </div>
+        <div class="section-header">Station Work <span class="count-badge" id="stationCount">0</span></div>
+        <div class="card"><div class="tab-bar" id="stationTabs"></div><div class="card-body no-pad card-scroll" id="cardStations"><div class="empty-state">No data</div></div></div>
+        <div class="section-header" style="margin-top:20px;">Andons &amp; User Areas</div>
+        <div class="dash-grid">
+          <div class="card"><div class="card-header">Active Andons <span class="count-badge" id="andonCount">0</span> <button class="refresh-btn" data-refresh="andons">&#8635;</button></div><div class="card-body no-pad card-scroll" id="cardAndons"><div class="empty-state">No data</div></div></div>
+          <div class="card"><div class="card-header">User Areas <span class="count-badge" id="areaCount">0</span> <button class="refresh-btn" data-refresh="areas">&#8635;</button></div><div class="card-body no-pad card-scroll" id="cardAreas"><div class="empty-state">No data</div></div></div>
+        </div>
+        <div class="section-header">Blocked CPT Pods <span class="count-badge" id="blockedCount">0</span></div>
+        <div class="card"><div class="card-body no-pad card-scroll" id="cardBlocked"><div class="empty-state">No data</div></div></div>
+        <div class="section-header">Session Gaps (ICQA)</div>
+        <div class="dash-grid">
+          <div class="card"><div class="card-header">SBC Gaps <button class="refresh-btn" data-refresh="sbcGaps">&#8635;</button></div><div class="card-body no-pad" id="cardSbcGaps"><div class="empty-state">No data</div></div></div>
+          <div class="card"><div class="card-header">Cycle Count Gaps <button class="refresh-btn" data-refresh="ccGaps">&#8635;</button></div><div class="card-body no-pad" id="cardCcGaps"><div class="empty-state">No data</div></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════ -->
+  <!-- TAB 2: PERIODIC                                         -->
+  <!-- ═══════════════════════════════════════════════════════ -->
+  <div class="tab-page" id="page-periodic">
+    <!-- Periodic Config Bar -->
+    <div class="config-bar">
+      <div class="config-group"><label>Date</label><input type="date" id="perDate"></div>
+      <div class="config-group"><label>Shift</label>
+        <select id="perShift" style="background:var(--bg);border:1px solid var(--border);color:var(--text);padding:6px 10px;border-radius:var(--radius);font-size:13px;">
+          <option value="days">Days</option>
+          <option value="nights">Nights</option>
+        </select>
+      </div>
+      <div class="period-selector" id="periodSelector">
+        <div class="period-opt" data-period="SOS">SOS</div>
+        <div class="period-opt active" data-period="P1">P1</div>
+        <div class="period-opt" data-period="P2">P2</div>
+        <div class="period-opt" data-period="P3">P3</div>
+        <div class="period-opt" data-period="EOS">EOS</div>
+      </div>
+      <button class="btn btn-success" id="btnGenerate">&#9654; Generate</button>
+      <button class="btn btn-secondary" id="btnClearPeriodic">Clear</button>
+      <button class="btn btn-secondary" id="btnExport" title="Export full detail JSON for deep dive">&#128229; Export</button>
+      <button class="btn btn-secondary" id="btnScreenshot" title="Screenshot periodic report">&#128247; Screenshot</button>
+      <button class="btn btn-secondary" id="btnPeriodicSettings" title="Period time settings">&#9881; Settings</button>
+    </div>
+
+    <!-- Settings Modal (proper overlay) -->
+    <div id="settingsModal" style="display:none;position:fixed;inset:0;z-index:200;background:rgba(0,0,0,0.6);align-items:center;justify-content:center;">
+      <div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;width:680px;max-width:95vw;max-height:85vh;display:flex;flex-direction:column;overflow:hidden;">
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid var(--border);">
+          <span style="font-size:16px;font-weight:700;">&#9881; Period Time Settings</span>
+          <button class="btn btn-sm btn-secondary" id="modalClose">&#10005;</button>
+        </div>
+        <div class="tab-bar" id="modalShiftTabs" style="padding:0 20px;"></div>
+        <div id="modalBody" style="padding:16px 20px;overflow-y:auto;flex:1;"></div>
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 20px;border-top:1px solid var(--border);background:var(--surface2);">
+          <span style="font-size:11px;color:var(--text-dim);">Settings saved per-browser via localStorage</span>
+          <button class="btn btn-primary" id="modalSave">Save Settings</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Periodic Title Bar -->
+    <div id="periodicTitle" style="padding:6px 12px;background:var(--surface);border-bottom:1px solid var(--border);font-size:12px;font-weight:700;display:none;">
+      <span id="perTitleText">---</span>
+    </div>
+
+    <!-- Periodic Report Grid -->
+    <div class="main" style="padding:8px 12px;overflow-x:auto;">
+      <div id="periodicReport">
+        <div class="empty-state" style="min-height:40vh;">Select a period and click <strong>Generate</strong> to build the periodic report</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════ -->
+  <!-- TAB 3: WASH                                             -->
+  <!-- ═══════════════════════════════════════════════════════ -->
+  <div class="tab-page" id="page-wash">
+    <div class="main" style="padding:12px 24px;">
+      <!-- Wash Header -->
+      <div id="washTitle" style="text-align:center;font-size:14px;font-weight:700;padding:8px 0;margin-bottom:12px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);"></div>
+
+      <!-- Top row: custom inputs -->
+      <div class="card" style="margin-bottom:12px;">
+        <div class="card-body" style="padding:8px 12px;">
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;align-items:center;font-size:12px;">
+            <div class="config-group"><label>Shift Date</label><span id="washDate" style="font-weight:700;">-</span></div>
+            <div class="config-group"><label>Shift</label><span id="washShift" style="font-weight:700;">-</span></div>
+            <div class="config-group"><label>AFM Hours EOS</label><input type="number" id="washAfmHours" value="" placeholder="0" style="width:60px;background:var(--bg);border:1px solid var(--border);color:var(--text);padding:4px 6px;border-radius:var(--radius);font-size:12px;"></div>
+            <div class="config-group"><label>Amnesty Addbacks</label><input type="number" id="washAmnesty" value="" placeholder="0" style="width:60px;background:var(--bg);border:1px solid var(--border);color:var(--text);padding:4px 6px;border-radius:var(--radius);font-size:12px;"></div>
+            <div class="config-group"><label>Damages</label><input type="number" id="washDamages" value="" placeholder="0" style="width:60px;background:var(--bg);border:1px solid var(--border);color:var(--text);padding:4px 6px;border-radius:var(--radius);font-size:12px;"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Floor Health Metrics -->
+      <div class="card" style="margin-bottom:12px;">
+        <div class="per-section-header blue" style="font-size:11px;">Floor Health Metrics</div>
+        <div class="card-body no-pad" id="washMetrics"></div>
+      </div>
+
+      <!-- Work Gaps -->
+      <div class="card" style="margin-bottom:12px;">
+        <div class="per-section-header blue" style="font-size:11px;">Work Gaps</div>
+        <div class="card-body no-pad" id="washGaps"></div>
+      </div>
+
+      <!-- Asset Count (custom inputs) -->
+      <div class="card" style="margin-bottom:12px;">
+        <div class="per-section-header blue" style="font-size:11px;">Asset Count</div>
+        <div class="card-body" style="padding:10px 12px;">
+          <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:8px;text-align:center;font-size:11px;">
+            <div><div style="color:var(--text-dim);font-weight:600;margin-bottom:4px;">Module Sets</div><input type="number" id="washModuleSets" value="" placeholder="0" style="width:100%;background:var(--bg);border:1px solid var(--border);color:var(--text);padding:4px;border-radius:var(--radius);font-size:12px;text-align:center;"></div>
+            <div><div style="color:var(--text-dim);font-weight:600;margin-bottom:4px;">Battery Sets</div><input type="number" id="washBatterySets" value="" placeholder="0" style="width:100%;background:var(--bg);border:1px solid var(--border);color:var(--text);padding:4px;border-radius:var(--radius);font-size:12px;text-align:center;"></div>
+            <div><div style="color:var(--text-dim);font-weight:600;margin-bottom:4px;">AFM Radios</div><input type="number" id="washAfmRadios" value="" placeholder="0" style="width:100%;background:var(--bg);border:1px solid var(--border);color:var(--text);padding:4px;border-radius:var(--radius);font-size:12px;text-align:center;"></div>
+            <div><div style="color:var(--text-dim);font-weight:600;margin-bottom:4px;">Radio Batteries</div><input type="number" id="washRadioBatteries" value="" placeholder="0" style="width:100%;background:var(--bg);border:1px solid var(--border);color:var(--text);padding:4px;border-radius:var(--radius);font-size:12px;text-align:center;"></div>
+            <div><div style="color:var(--text-dim);font-weight:600;margin-bottom:4px;">Pinnacles</div><input type="number" id="washPinnacles" value="" placeholder="0" style="width:100%;background:var(--bg);border:1px solid var(--border);color:var(--text);padding:4px;border-radius:var(--radius);font-size:12px;text-align:center;"></div>
+            <div><div style="color:var(--text-dim);font-weight:600;margin-bottom:4px;">Scanners</div><input type="number" id="washScanners" value="" placeholder="0" style="width:100%;background:var(--bg);border:1px solid var(--border);color:var(--text);padding:4px;border-radius:var(--radius);font-size:12px;text-align:center;"></div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div class="toast-container" id="toastContainer"></div>
+
+  <script src="js/html2canvas.min.js"></script>
+  <script src="js/state.js"></script>
+  <script src="js/dashboard.js"></script>
+  <script src="js/periodic.js"></script>
+  <script src="js/settings.js"></script>
+  <script src="js/wash.js"></script>
+  <script src="js/init.js"></script>
+</body>
+</html>
